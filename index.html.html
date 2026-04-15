@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=0">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <title>Nutrition Tracker</title>
+    <style>
+        :root {
+            --primary: #27ae60;
+            --secondary: #2980b9;
+            --danger: #e74c3c;
+            --warning: #f39c12;
+            --bg: #f2f4f7;
+            --text: #2c3e50;
+        }
+        body { 
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; 
+            background: var(--bg); 
+            color: var(--text); 
+            margin: 0; 
+            padding: 10px;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .container { 
+            max-width: 1200px; 
+            margin: auto; 
+            background: #fff; 
+            padding: 15px; 
+            border-radius: 12px; 
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1); 
+        }
+        h1 { text-align: center; font-size: 1.4rem; margin-bottom: 15px; border-bottom: 2px solid var(--primary); padding-bottom: 8px; }
+
+        /* Mobile Builder Section */
+        .builder-box { background: #f9f9f9; padding: 12px; border-radius: 8px; margin-bottom: 15px; border: 1px solid #ddd; }
+        .builder-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+        .builder-grid div:first-child { grid-column: span 2; }
+        .builder-grid label { font-size: 10px; font-weight: bold; color: #7f8c8d; text-transform: uppercase; }
+        
+        /* 16px is critical for iPhone to prevent auto-zoom */
+        input, select { 
+            padding: 10px; 
+            border: 1px solid #ccc; 
+            border-radius: 6px; 
+            width: 100%; 
+            box-sizing: border-box; 
+            font-size: 16px; 
+            background: white;
+        }
+
+        /* Table responsive wrapper */
+        .table-wrapper { overflow-x: auto; margin-top: 10px; border-radius: 8px; border: 1px solid #eee; }
+        table { width: 100%; border-collapse: collapse; min-width: 850px; }
+        th { background: #34495e; color: white; padding: 10px; font-size: 12px; text-align: left; }
+        td { padding: 8px; border-bottom: 1px solid #eee; }
+
+        .col-qty { width: 70px; }
+        .col-num { width: 85px; }
+        .col-del { width: 45px; }
+
+        .btn { padding: 12px; cursor: pointer; border: none; border-radius: 8px; font-weight: bold; font-size: 14px; text-align: center; color: white; }
+        .btn-save-list { background: var(--secondary); grid-column: span 2; margin-top: 5px; }
+        .btn-add { background: var(--primary); flex: 2; }
+        .btn-save-all { background: var(--secondary); flex: 1.5; }
+        .btn-reset { background: var(--warning); flex: 1; }
+
+        .action-bar { margin-top: 15px; display: flex; gap: 8px; flex-wrap: wrap; }
+
+        .row-total { background: #fdfdfd; font-weight: bold; }
+        .row-target { background: #ebf5fb; color: var(--secondary); font-weight: bold; }
+        .row-rem { background: #fef5e7; font-weight: 900; border-top: 2px solid #ddd; }
+        .label-cell { text-align: right; padding-right: 15px; font-size: 11px; text-transform: uppercase; color: #7f8c8d; }
+        
+        .over-limit { color: var(--danger); text-decoration: underline; }
+        .on-track { color: var(--primary); }
+
+        @media print { .builder-box, .action-bar, .col-del { display: none; } }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Nutrition Tracker</h1>
+
+    <div class="builder-box">
+        <div class="builder-grid">
+            <div><label>New Food Name</label><input type="text" id="newName" placeholder="e.g. Protein Shake"></div>
+            <div><label>Serving Size</label><input type="text" id="newServe" placeholder="1 scoop"></div>
+            <div><label>Cals</label><input type="number" id="newCals" value="0"></div>
+            <div><label>Carb</label><input type="number" id="newCarb" value="0"></div>
+            <div><label>Prot</label><input type="number" id="newProt" value="0"></div>
+            <div><label>Fat</label><input type="number" id="newFat" value="0"></div>
+            <div><label>Fib</label><input type="number" id="newFib" value="0"></div>
+            <button class="btn btn-save-list" onclick="saveNewFoodToList()">+ Add to Master List</button>
+        </div>
+    </div>
+
+    <div class="table-wrapper">
+        <table id="nutritionTable">
+            <thead>
+                <tr>
+                    <th style="width: 200px;">Food Item</th>
+                    <th style="width: 160px;">Serving</th>
+                    <th class="col-qty">Qty</th>
+                    <th class="col-num">Cals</th>
+                    <th class="col-num">Carb</th>
+                    <th class="col-num">Prot</th>
+                    <th class="col-num">Fat</th>
+                    <th class="col-num">Fib</th>
+                    <th class="col-del"></th>
+                </tr>
+            </thead>
+            <tbody id="tableBody"></tbody>
+            <tfoot>
+                <tr class="row-total">
+                    <td colspan="3" class="label-cell">Daily Totals</td>
+                    <td id="totalCals">0</td><td id="totalCarb">0</td><td id="totalProt">0</td><td id="totalFat">0</td><td id="totalFib">0</td><td></td>
+                </tr>
+                <tr class="row-target">
+                    <td colspan="3" class="label-cell">Goal</td>
+                    <td><input type="number" id="targetCals" value="1835" oninput="calculateTotals()"></td>
+                    <td><input type="number" id="targetCarb" value="184" oninput="calculateTotals()"></td>
+                    <td><input type="number" id="targetProt" value="138" oninput="calculateTotals()"></td>
+                    <td><input type="number" id="targetFat" value="65" oninput="calculateTotals()"></td>
+                    <td><input type="number" id="targetFib" value="25" oninput="calculateTotals()"></td>
+                    <td></td>
+                </tr>
+                <tr class="row-rem">
+                    <td colspan="3" class="label-cell">Remaining</td>
+                    <td id="remCals">0</td><td id="remCarb">0</td><td id="remProt">0</td><td id="remFat">0</td><td id="remFib">0</td><td></td>
+                </tr>
+            </tfoot>
+        </table>
+    </div>
+
+    <div class="action-bar">
+        <button class="btn btn-add" onclick="addRow()">+ Add Meal Line</button>
+        <button class="btn btn-save-all" onclick="persistData()">💾 Save Info</button>
+        <button class="btn btn-reset" onclick="resetToday()">🔄 Reset Food</button>
+        <button class="btn" style="background:#7f8c8d; flex:1;" onclick="exportData()">📤 Export</button>
+        <button class="btn" style="background:#7f8c8d; flex:1;" onclick="importData()">📥 Import</button>
+    </div>
+</div>
+
+<datalist id="foodDataList"></datalist>
+
+<script>
+    let masterList = {
+        "Almonds": {s: "1 oz", c: 164, carb: 6, p: 6, f: 14, fib: 3.5},
+        "Chicken Breast": {s: "3.5 oz (100g)", c: 165, carb: 0, p: 31, f: 3.6, fib: 0},
+        "Eggs": {s: "1 whole", c: 78, carb: 0.6, p: 6, f: 5, fib: 0},
+        "Greek Yogurt (0 Fat)": {s: "1 cup", c: 130, carb: 9, p: 24, f: 0, fib: 0},
+        "Salmon": {s: "3.5 oz", c: 208, carb: 0, p: 20, f: 13, fib: 0}
+    };
+
+    const commonServings = ["1 unit", "100g", "1 oz", "1 cup", "1 tbsp", "1 scoop"];
+
+    function init() {
+        const savedMaster = localStorage.getItem('nutri_master');
+        if(savedMaster) masterList = JSON.parse(savedMaster);
+        updateDatalist();
+
+        const savedTargets = localStorage.getItem('nutri_targets');
+        if(savedTargets) {
+            const t = JSON.parse(savedTargets);
+            ['Cals','Carb','Prot','Fat','Fib'].forEach(k => {
+                if(t[k.toLowerCase()]) document.getElementById('target'+k).value = t[k.toLowerCase()];
+            });
+        }
+
+        const savedRows = localStorage.getItem('nutri_rows');
+        if(savedRows && JSON.parse(savedRows).length > 0) {
+            JSON.parse(savedRows).forEach(r => addRow(r));
+        } else {
+            addRow();
+        }
+        calculateTotals();
+    }
+
+    function updateDatalist() {
+        const dl = document.getElementById('foodDataList');
+        dl.innerHTML = Object.keys(masterList).sort().map(n => `<option value="${n}">`).join('');
+    }
+
+    function saveNewFoodToList() {
+        const name = document.getElementById('newName').value;
+        if(!name) return;
+        masterList[name] = {
+            s: document.getElementById('newServe').value || "1 unit",
+            c: parseFloat(document.getElementById('newCals').value) || 0,
+            carb: parseFloat(document.getElementById('newCarb').value) || 0,
+            p: parseFloat(document.getElementById('newProt').value) || 0,
+            f: parseFloat(document.getElementById('newFat').value) || 0,
+            fib: parseFloat(document.getElementById('newFib').value) || 0
+        };
+        localStorage.setItem('nutri_master', JSON.stringify(masterList));
+        updateDatalist();
+        alert("Food saved to Master Dropdown!");
+    }
+
+    function addRow(data = null) {
+        const tbody = document.getElementById('tableBody');
+        const tr = document.createElement('tr');
+        
+        // Define dropdown serving options
+        let currentServing = data ? data.s : "1 unit";
+        let options = commonServings.includes(currentServing) ? commonServings : [currentServing, ...commonServings];
+        
+        tr.innerHTML = `
+            <td><input list="foodDataList" class="row-name" onchange="autoFill(this)" value="${data?data.name:''}" placeholder="Search..."></td>
+            <td><select class="row-s">
+                ${options.map(o => `<option value="${o}" ${o===currentServing?'selected':''}>${o}</option>`).join('')}
+            </select></td>
+            <td class="col-qty"><input type="number" value="${data?data.qty:1}" step="0.1" class="row-qty" oninput="calculateTotals()"></td>
+            <td><input type="number" value="${data?data.c:0}" class="row-c" oninput="calculateTotals()"></td>
+            <td><input type="number" value="${data?data.carb:0}" class="row-carb" oninput="calculateTotals()"></td>
+            <td><input type="number" value="${data?data.p:0}" class="row-p" oninput="calculateTotals()"></td>
+            <td><input type="number" value="${data?data.f:0}" class="row-f" oninput="calculateTotals()"></td>
+            <td><input type="number" value="${data?data.fib:0}" class="row-fib" oninput="calculateTotals()"></td>
+            <td class="col-del"><button style="background:none;border:none;color:red;font-size:24px;padding:0;" onclick="this.parentElement.parentElement.remove();calculateTotals();">×</button></td>
+        `;
+        tbody.appendChild(tr);
+    }
+
+    function autoFill(input) {
+        const row = input.parentElement.parentElement;
+        const food = masterList[input.value];
+        if(food) {
+            const select = row.querySelector('.row-s');
+            // If the specific food serving isn't in dropdown, add it
+            if(!Array.from(select.options).some(o => o.value === food.s)) {
+                let opt = new Option(food.s, food.s);
+                select.add(opt, 0);
+            }
+            select.value = food.s;
+            row.querySelector('.row-c').value = food.c;
+            row.querySelector('.row-carb').value = food.carb;
+            row.querySelector('.row-p').value = food.p;
+            row.querySelector('.row-f').value = food.f;
+            row.querySelector('.row-fib').value = food.fib;
+            calculateTotals();
+        }
+    }
+
+    function calculateTotals() {
+        let t = {c:0, carb:0, p:0, f:0, fib:0};
+        document.querySelectorAll('#tableBody tr').forEach(row => {
+            const q = parseFloat(row.querySelector('.row-qty').value) || 0;
+            ['c','carb','p','f','fib'].forEach(k => {
+                t[k] += (parseFloat(row.querySelector('.row-'+k).value) || 0) * q;
+            });
+        });
+
+        const keys = {c:'Cals', carb:'Carb', p:'Prot', f:'Fat', fib:'Fib'};
+        Object.keys(keys).forEach(k => {
+            document.getElementById('total'+keys[k]).innerText = t[k].toFixed(1);
+            const target = parseFloat(document.getElementById('target'+keys[k]).value) || 0;
+            const rem = target - t[k];
+            const el = document.getElementById('rem'+keys[k]);
+            el.innerText = rem.toFixed(1);
+            el.className = rem < 0 ? "over-limit" : "on-track";
+        });
+    }
+
+    function persistData() {
+        const rows = Array.from(document.querySelectorAll('#tableBody tr')).map(tr => ({
+            name: tr.querySelector('.row-name').value,
+            s: tr.querySelector('.row-s').value,
+            qty: tr.querySelector('.row-qty').value,
+            c: tr.querySelector('.row-c').value,
+            carb: tr.querySelector('.row-carb').value,
+            p: tr.querySelector('.row-p').value,
+            f: tr.querySelector('.row-f').value,
+            fib: tr.querySelector('.row-fib').value
+        }));
+        localStorage.setItem('nutri_rows', JSON.stringify(rows));
+        localStorage.setItem('nutri_targets', JSON.stringify({
+            c: document.getElementById('targetCals').value,
+            carb: document.getElementById('targetCarb').value,
+            p: document.getElementById('targetProt').value,
+            f: document.getElementById('targetFat').value,
+            fib: document.getElementById('targetFib').value
+        }));
+        alert("Saved to device memory!");
+    }
+
+    function exportData() {
+        const data = { master: masterList, rows: JSON.parse(localStorage.getItem('nutri_rows') || '[]'), targets: JSON.parse(localStorage.getItem('nutri_targets') || '{}') };
+        const blob = new Blob([JSON.stringify(data)], {type: 'application/json'});
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'nutrition_sync.json';
+        a.click();
+    }
+
+    function importData() {
+        const input = document.createElement('input');
+        input.type = 'file';
+        input.onchange = e => {
+            const reader = new FileReader();
+            reader.onload = ev => {
+                const data = JSON.parse(ev.target.result);
+                localStorage.setItem('nutri_master', JSON.stringify(data.master));
+                localStorage.setItem('nutri_rows', JSON.stringify(data.rows));
+                localStorage.setItem('nutri_targets', JSON.stringify(data.targets));
+                location.reload();
+            };
+            reader.readAsText(e.target.files[0]);
+        };
+        input.click();
+    }
+
+    function resetToday() {
+        if(confirm("Clear today's meals? Goals and master list will remain.")) {
+            localStorage.removeItem('nutri_rows');
+            document.getElementById('tableBody').innerHTML = "";
+            addRow();
+            calculateTotals();
+        }
+    }
+
+    window.onload = init;
+</script>
+
+</body>
+</html>
